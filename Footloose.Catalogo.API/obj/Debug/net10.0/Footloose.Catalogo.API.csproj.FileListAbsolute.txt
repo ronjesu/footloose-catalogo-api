@@ -38,3 +38,4 @@
 /workspaces/footloose-catalogo-api/Footloose.Catalogo.API/obj/Debug/net10.0/Footloose.Catalogo.API.genruntimeconfig.cache
 /workspaces/footloose-catalogo-api/Footloose.Catalogo.API/obj/Debug/net10.0/ref/Footloose.Catalogo.API.dll
 /workspaces/footloose-catalogo-api/Footloose.Catalogo.API/bin/Debug/net10.0/Scalar.AspNetCore.dll
+/workspaces/footloose-catalogo-api/Footloose.Catalogo.API/bin/Debug/net10.0/Swashbuckle.AspNetCore.SwaggerUI.dll

@@ -6,6 +6,7 @@ namespace Footloose.Catalogo.API.Controllers;
 
 [ApiController]
 [Route("api/v1/busqueda")]
+[Tags("1. Búsqueda y Autocompletado (Servicios 1 - 3)")]
 public class BusquedaProductosController : ControllerBase
 {
     private readonly FootlooseDbContext _context;
@@ -15,8 +16,9 @@ public class BusquedaProductosController : ControllerBase
         _context = context;
     }
 
-    // SERVICIO 1: Consultar términos más buscados
     [HttpGet("terminos-mas-buscados")]
+    [EndpointSummary("Servicio 1: Consultar términos más buscados")]
+    [EndpointDescription("Regla de negocio: Retorna el ranking de palabras clave más buscadas ordenadas ascendentemente por posicion_ranking.")]
     public async Task<IActionResult> ConsultarTerminosMasBuscados()
     {
         var terminos = await _context.TerminosBusqueda
@@ -32,8 +34,9 @@ public class BusquedaProductosController : ControllerBase
         return Ok(terminos);
     }
 
-    // SERVICIO 2: Consultar sugerencias de búsqueda
     [HttpGet("sugerencias")]
+    [EndpointSummary("Servicio 2: Consultar sugerencias de búsqueda")]
+    [EndpointDescription("Regla de negocio: Filtra términos coincidentes con el texto ingresado, ordenados por popularidad (cantidad_busquedas), máximo 8 resultados.")]
     public async Task<IActionResult> ConsultarSugerencias([FromQuery] string? textoBusqueda)
     {
         if (string.IsNullOrWhiteSpace(textoBusqueda))
@@ -51,8 +54,9 @@ public class BusquedaProductosController : ControllerBase
         return Ok(sugerencias);
     }
 
-    // SERVICIO 3: Consultar productos sugeridos
     [HttpGet("productos-sugeridos")]
+    [EndpointSummary("Servicio 3: Consultar productos sugeridos (Autocompletado visual)")]
+    [EndpointDescription("Regla de negocio: Busca coincidencias en nombre, SKU o marca sobre productos activos y retorna hasta 6 resultados con imagen principal y colores disponibles.")]
     public async Task<IActionResult> ConsultarProductosSugeridos([FromQuery] string? textoBusqueda)
     {
         if (string.IsNullOrWhiteSpace(textoBusqueda))
@@ -63,15 +67,21 @@ public class BusquedaProductosController : ControllerBase
         var productos = await _context.Productos
             .Include(p => p.Marca)
             .Include(p => p.Variantes)
-            .Where(p => p.Nombre.ToLower().Contains(filtro) ||
-                        p.SkuBase.ToLower().Contains(filtro) ||
-                        p.Marca.Nombre.ToLower().Contains(filtro))
+            .Include(p => p.Imagenes)
+            .Where(p => p.Activo &&
+                        (p.Nombre.ToLower().Contains(filtro) ||
+                         p.SkuBase.ToLower().Contains(filtro) ||
+                         p.Marca.Nombre.ToLower().Contains(filtro)))
             .Take(6)
             .Select(p => new
             {
                 idProducto = p.IdProducto,
                 sku = p.SkuBase,
-                imagen = p.ImagenPrincipal,
+                imagen = p.Imagenes
+                    .OrderByDescending(i => i.EsPrincipal)
+                    .ThenBy(i => i.OrdenVisualizacion)
+                    .Select(i => i.UrlImagen)
+                    .FirstOrDefault() ?? p.ImagenPrincipal,
                 nombre = p.Nombre,
                 marca = p.Marca.Nombre,
                 precioNormal = p.PrecioNormal,

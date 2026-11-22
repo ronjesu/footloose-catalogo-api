@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Footloose.Catalogo.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+398d5b62c7ce4bab2976252ac0c30144aa553142")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ca5950768da442df0cbeb90a7752e5509cd147a1")]
 [assembly: System.Reflection.AssemblyProductAttribute("Footloose.Catalogo.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Footloose.Catalogo.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

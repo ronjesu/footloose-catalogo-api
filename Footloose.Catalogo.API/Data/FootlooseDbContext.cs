@@ -14,12 +14,23 @@ public class FootlooseDbContext : DbContext
     public DbSet<ProductoCategoria> ProductosCategorias { get; set; }
     public DbSet<TerminoBusqueda> TerminosBusqueda { get; set; }
 
+    // Nuevas tablas Grupo 1
+    public DbSet<Opinion> Opiniones { get; set; }
+    public DbSet<ImagenProducto> ImagenesProductos { get; set; }
+    public DbSet<Promocion> Promociones { get; set; }
+    public DbSet<ProductoPromocion> ProductosPromociones { get; set; }
+    public DbSet<ProductoVisto> ProductosVistos { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // Configurar clave primaria compuesta para la tabla intermedia N:M
+        // Clave primaria compuesta para productos_categorias
         modelBuilder.Entity<ProductoCategoria>()
             .HasKey(pc => new { pc.ProductoId, pc.CategoriaId });
+
+        // Clave primaria compuesta para productos_promociones
+        modelBuilder.Entity<ProductoPromocion>()
+            .HasKey(pp => new { pp.ProductoId, pp.PromocionId });
     }
 }
