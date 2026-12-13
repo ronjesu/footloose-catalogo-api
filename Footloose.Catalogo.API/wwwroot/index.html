@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOOTLOOSE | Tienda Oficial — Demo API .NET 10</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --fl-plum: #3B1E54;
+      --fl-lilac-bg: #EFEAF4;
+      --fl-violet: #A832F0;
+    }
+  </style>
+</head>
+<body class="bg-white text-[#3B1E54] font-sans antialiased">
+
+  <!-- Topbar Lila (Marcas propias + Simulador de Sesión Activa) -->
+  <div class="bg-[#EFEAF4] text-[#3B1E54] text-[11px] border-b border-purple-200/60">
+    <div class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-4 font-bold tracking-wider uppercase text-[10px]">
+        <button onclick="filtrarPorMarcaDirecta('Footloose')" class="hover:opacity-75">FOOTLOOSE <span class="font-normal">WOMAN</span></button>
+        <button onclick="filtrarPorMarcaDirecta('R18')" class="hover:opacity-75 text-xs font-black">R18</button>
+        <button onclick="filtrarPorMarcaDirecta('Renzo Renzini')" class="hover:opacity-75">RENZO RENZINI</button>
+        <button onclick="filtrarPorMarcaDirecta('Top Model')" class="hover:opacity-75">TOP MODEL</button>
+        <button onclick="filtrarPorMarcaDirecta('Footloose Kids')" class="hover:opacity-75">FOOTLOOSE <span class="italic">kids</span></button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-[10px] tracking-wide font-medium text-[#4B2C66]">
+        <a href="/scalar/v1" target="_blank" class="hover:underline font-bold text-[#A832F0]">SCALAR DOCS</a>
+        <span>|</span>
+        <span class="font-bold">SESIÓN:</span>
+        <select id="sessionSelect" onchange="cambiarSesion()" class="bg-white border border-purple-300 text-[#3B1E54] font-bold px-2 py-0.5 rounded-full text-[10px] focus:outline-none">
+          <option value="anonimo">Sin Sesión (Anónimo)</option>
+          <option value="activa" selected>Sesión Activa: Ronald Razo</option>
+        </select>
+        <span id="sessionBadge" class="bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold text-[9px]">ACTIVA</span>
+        <span>|</span>
+        <button onclick="cargarHistorial()" class="hover:underline font-semibold">VISTOS RECIENTEMENTE (S9)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navbar Principal Blanco -->
+  <header class="bg-white sticky top-0 z-30 border-b border-slate-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- Logo FOOTLOOSE -->
+      <a href="#" onclick="limpiarFiltros(); return false;" class="text-2xl font-black tracking-tight text-[#3B1E54] flex items-center">
+        F<span class="text-[#7C3AED]">OO</span>TLOOSE
+      </a>
+
+      <!-- Menú de Categorías (Servicio 5) -->
+      <nav id="categoriesBar" class="flex items-center gap-5 overflow-x-auto text-sm font-medium text-[#3B1E54]">
+        <button onclick="seleccionarCategoria('')" class="hover:text-[#A832F0] transition whitespace-nowrap">Lo + Nuevo</button>
+        <button onclick="seleccionarCategoria('Mujer')" class="hover:text-[#A832F0] transition whitespace-nowrap">Mujeres</button>
+        <button onclick="seleccionarCategoria('Hombre')" class="hover:text-[#A832F0] transition whitespace-nowrap">Hombres</button>
+        <button onclick="seleccionarCategoria('Infantil')" class="hover:text-[#A832F0] transition whitespace-nowrap">Infantil</button>
+        <button onclick="seleccionarCategoria('Accesorios')" class="hover:text-[#A832F0] transition whitespace-nowrap">Accesorios</button>
+        <button onclick="document.getElementById('marcasSidebar').scrollIntoView({behavior:'smooth'})" class="hover:text-[#A832F0] transition whitespace-nowrap">Marcas</button>
+        <button onclick="cargarBloque('oferta')" class="text-red-500 font-bold hover:opacity-80 transition whitespace-nowrap">OFERTAS 2X1 🔥</button>
+      </nav>
+
+      <!-- Buscador Píldora Oficial (Servicios 1, 2 y 3) + Iconos -->
+      <div class="flex items-center gap-3.5 flex-1 md:flex-initial justify-end">
+        <div class="relative w-full md:w-64">
+          <input id="searchInput" type="text" placeholder="¿Qué estás buscando?"
+            class="w-full pl-4 pr-9 py-1.5 rounded-full border border-[#3B1E54]/50 text-xs text-[#3B1E54] placeholder-[#3B1E54]/60 focus:outline-none focus:border-[#A832F0] focus:ring-1 focus:ring-[#A832F0]" />
+          <svg class="w-4 h-4 text-[#3B1E54] absolute right-3 top-2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+          </svg>
+
+          <!-- Dropdown Autocompletado (Servicios 1, 2 y 3) -->
+          <div id="searchDropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white text-[#3B1E54] rounded-2xl shadow-2xl border border-purple-100 p-4 z-40">
+            <div id="topTermsBox" class="mb-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-purple-400 mb-2">Servicio 1 · Términos más buscados</p>
+              <div id="topTermsList" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="suggestionsBox" class="hidden mb-3">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-purple-400 mb-1.5">Servicio 2 · Sugerencias</p>
+              <div id="suggestionsList" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="suggestedProductsBox" class="hidden">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-purple-400 mb-2">Servicio 3 · Productos sugeridos</p>
+              <div id="suggestedProductsList" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Iconos Perfil, Favoritos y Carrito -->
+        <button onclick="cargarHistorial()" title="Historial Vistos (S9)" class="w-8 h-8 rounded-full border border-purple-300 flex items-center justify-center text-[#3B1E54] hover:bg-[#EFEAF4]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </button>
+        <button title="Favoritos" class="text-[#3B1E54] hover:text-[#A832F0]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </button>
+        <div class="relative text-[#3B1E54]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          <span class="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner Envío Gratis Idéntico al Original -->
+    <div class="bg-[#EFEAF4] py-1.5 px-4 border-t border-purple-200/50">
+      <div class="max-w-6xl mx-auto flex items-center justify-center gap-4 text-xs sm:text-sm font-black tracking-wide text-[#3B1E54]">
+        <span class="hidden sm:inline-flex items-center gap-1.5 bg-[#A832F0] text-white text-[11px] font-extrabold px-3.5 py-0.5 rounded-full shadow-sm">
+          🚚 ¡ENVÍO GRATIS!
+        </span>
+        <span class="text-center">A TODA LIMA METROPOLITANA POR COMPRAS MAYORES A S/199 SOLES</span>
+        <span class="hidden sm:inline-flex items-center gap-1.5 bg-[#A832F0] text-white text-[11px] font-extrabold px-3.5 py-0.5 rounded-full shadow-sm">
+          🚚 ¡ENVÍO GRATIS!
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-7 space-y-10">
+
+    <!-- Bloque Promocional Destacado (Servicio 7) -->
+    <section class="bg-[#FAF8FC] rounded-2xl border border-purple-100 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-widest text-[#A832F0]">Servicio 7 · GET /api/v1/catalogo/productos-bloque</span>
+          <h2 class="text-lg font-black text-[#3B1E54]">Bloques Destacados de Temporada</h2>
+        </div>
+        <select id="bloqueFiltro" onchange="cargarBloque(this.value)" class="text-xs border border-purple-200 bg-white text-[#3B1E54] rounded-full px-3.5 py-1.5 font-medium focus:outline-none">
+          <option value="">Todos los productos del bloque</option>
+          <option value="oferta">Solo productos en oferta</option>
+          <option value="stock">Con stock inmediato</option>
+        </select>
+      </div>
+      <div id="bloqueGrid" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- Catálogo Principal con Filtros Dinámicos (Servicios 4 y 6) -->
+    <section class="grid grid-cols-1 lg:grid-cols-4 gap-7">
+      
+      <!-- Sidebar Filtros -->
+      <aside id="marcasSidebar" class="bg-white rounded-2xl border border-slate-200 p-5 space-y-5 h-fit">
+        <div>
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-sm text-[#3B1E54]">Marcas</h3>
+            <span class="text-[10px] font-semibold text-[#A832F0] bg-purple-50 px-2 py-0.5 rounded-full">Servicio 6</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mb-2.5">Dinámico según filtros activos</p>
+          <div id="marcasList" class="space-y-2 text-xs"></div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <div>
+          <h3 class="font-bold text-sm text-[#3B1E54] mb-2.5">Color</h3>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <input type="checkbox" value="Negro" class="color-check accent-[#A832F0]" onchange="filtrarCatalogo()" />
+              <span class="w-2.5 h-2.5 rounded-full bg-black inline-block"></span> Negro
+            </label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <input type="checkbox" value="Blanco" class="color-check accent-[#A832F0]" onchange="filtrarCatalogo()" />
+              <span class="w-2.5 h-2.5 rounded-full bg-white border border-slate-300 inline-block"></span> Blanco
+            </label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <input type="checkbox" value="Marrón" class="color-check accent-[#A832F0]" onchange="filtrarCatalogo()" />
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-800 inline-block"></span> Marrón
+            </label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] px-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <input type="checkbox" value="Beige" class="color-check accent-[#A832F0]" onchange="filtrarCatalogo()" />
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-100 border border-amber-300 inline-block"></span> Beige
+            </label>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <div>
+          <h3 class="font-bold text-sm text-[#3B1E54] mb-2.5">Talla</h3>
+          <div class="grid grid-cols-3 gap-1.5 text-xs text-center">
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] py-1.5 rounded-lg"><input type="checkbox" value="36" class="talla-check accent-[#A832F0]" onchange="filtrarCatalogo()" /> 36</label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] py-1.5 rounded-lg"><input type="checkbox" value="37" class="talla-check accent-[#A832F0]" onchange="filtrarCatalogo()" /> 37</label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] py-1.5 rounded-lg"><input type="checkbox" value="38" class="talla-check accent-[#A832F0]" onchange="filtrarCatalogo()" /> 38</label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] py-1.5 rounded-lg"><input type="checkbox" value="40" class="talla-check accent-[#A832F0]" onchange="filtrarCatalogo()" /> 40</label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] py-1.5 rounded-lg"><input type="checkbox" value="41" class="talla-check accent-[#A832F0]" onchange="filtrarCatalogo()" /> 41</label>
+            <label class="cursor-pointer border border-slate-200 hover:border-[#A832F0] py-1.5 rounded-lg"><input type="checkbox" value="42" class="talla-check accent-[#A832F0]" onchange="filtrarCatalogo()" /> 42</label>
+          </div>
+        </div>
+
+        <button onclick="limpiarFiltros()" class="w-full py-2 text-xs font-bold text-[#3B1E54] bg-[#EFEAF4] rounded-full hover:bg-purple-200/70 transition">
+          Limpiar filtros
+        </button>
+      </aside>
+
+      <!-- Grilla Productos (Servicio 4) -->
+      <div class="lg:col-span-3 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="font-black text-base text-[#3B1E54]">Catálogo Completo <span class="text-xs font-normal text-[#A832F0]">(Servicio 4)</span></h2>
+            <p id="catalogoCount" class="text-xs text-slate-400">Cargando productos...</p>
+          </div>
+          <select id="ordenSelect" onchange="filtrarCatalogo()" class="text-xs border border-slate-200 rounded-full px-3.5 py-1.5 text-[#3B1E54] bg-white">
+            <option value="relevancia">Ordenar por: Relevancia</option>
+            <option value="precio_asc">Precio: Menor a Mayor</option>
+            <option value="precio_desc">Precio: Mayor a Menor</option>
+            <option value="novedades">Lo + Nuevo</option>
+          </select>
+        </div>
+
+        <div id="catalogoGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5"></div>
+      </div>
+    </section>
+
+    <!-- Historial Vistos (Servicio 9A) -->
+    <section id="historialSection" class="hidden bg-[#FAF8FC] rounded-2xl border border-purple-100 p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-bold text-[#3B1E54]">Vistos Recientemente <span id="historialSubtitulo" class="text-xs font-normal text-[#A832F0]">(Servicios 9A y 9B)</span></h2>
+        <button onclick="document.getElementById('historialSection').classList.add('hidden')" class="text-xs text-slate-400 hover:text-[#3B1E54]">Cerrar</button>
+      </div>
+      <div id="historialGrid" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+    </section>
+  </main>
+
+  <!-- Modal Detalle Producto + Opiniones (Servicios 8, 9B, 10 y 11) -->
+  <div id="productoModal" class="hidden fixed inset-0 bg-[#3B1E54]/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-6 shadow-2xl border border-purple-100">
+      <div class="flex justify-between items-start">
+        <div>
+          <span id="modalMarca" class="text-xs font-bold uppercase tracking-wider text-[#A832F0]"></span>
+          <h3 id="modalNombre" class="text-xl font-black text-[#3B1E54]"></h3>
+          <p id="modalSku" class="text-xs text-slate-400"></p>
+        </div>
+        <button onclick="cerrarModal()" class="text-slate-400 hover:text-[#3B1E54] text-2xl font-bold leading-none">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <img id="modalImagen" src="" alt="" class="w-full h-64 object-cover rounded-xl bg-slate-50" />
+        <div class="space-y-3">
+          <div class="flex items-baseline gap-2">
+            <span id="modalPrecioOferta" class="text-2xl font-black text-[#3B1E54]"></span>
+            <span id="modalPrecioNormal" class="text-sm line-through text-slate-400"></span>
+          </div>
+          <p id="modalDescripcion" class="text-sm text-slate-600"></p>
+          <div>
+            <p class="text-xs font-bold text-[#3B1E54] mb-1.5">Variantes disponibles (Talla / Color / Stock):</p>
+            <div id="modalVariantes" class="flex flex-wrap gap-1.5 text-xs"></div>
+          </div>
+          <p id="modalVistaInfo" class="text-[11px] text-[#3B1E54] bg-[#EFEAF4] px-3 py-1.5 rounded-lg font-medium">
+            ✓ Visualización registrada en tu historial (Servicio 9B)
+          </p>
+        </div>
+      </div>
+
+      <hr class="border-slate-100" />
+
+      <!-- Opiniones (Servicios 10 y 11) -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="font-bold text-sm text-[#3B1E54]">Opiniones de Clientes <span class="text-xs font-normal text-[#A832F0]">(Servicios 10 y 11)</span></h4>
+          <span id="modalRating" class="text-xs font-bold bg-[#EFEAF4] text-[#3B1E54] px-3 py-1 rounded-full"></span>
+        </div>
+
+        <!-- Alerta de validación de sesión (401 vs 201) -->
+        <div id="opinionStatusMsg" class="hidden p-3 rounded-xl text-xs font-bold"></div>
+
+        <form onsubmit="enviarOpinion(event)" class="bg-[#FAF8FC] border border-purple-100 p-3.5 rounded-xl grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+          <input id="opNombre" value="Ronald Razo" required placeholder="Tu nombre" class="border border-purple-200 rounded-lg px-2.5 py-1.5 bg-white" />
+          <select id="opCalificacion" class="border border-purple-200 rounded-lg px-2.5 py-1.5 bg-white">
+            <option value="5">★★★★★ (5)</option>
+            <option value="4">★★★★☆ (4)</option>
+            <option value="3">★★★☆☆ (3)</option>
+            <option value="2">★★☆☆☆ (2)</option>
+            <option value="1">★☆☆☆☆ (1)</option>
+          </select>
+          <input id="opComentario" required placeholder="Escribe tu reseña del calzado..." class="border border-purple-200 rounded-lg px-2.5 py-1.5 bg-white sm:col-span-2" />
+          <button type="submit" class="sm:col-span-4 bg-[#A832F0] text-white font-bold py-2 rounded-full hover:bg-[#8E24D6] transition">
+            Publicar Opinión (Valida Sesión Activa — POST Servicio 11)
+          </button>
+        </form>
+
+        <div id="modalOpinionesList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api/v1';
+    const CLIENTE_DEMO_ID = '11111111-1111-1111-1111-111111111111';
+    let categoriaActiva = '';
+    let productoActualId = null;
+
+    const imgFallback = 'https://placehold.co/400x300/EFEAF4/3B1E54?text=FOOTLOOSE';
+
+    function haySesionActiva() {
+      const sel = document.getElementById('sessionSelect');
+      return sel ? sel.value === 'activa' : true;
+    }
+
+    function cambiarSesion() {
+      const badge = document.getElementById('sessionBadge');
+      if (haySesionActiva()) {
+        badge.textContent = 'ACTIVA';
+        badge.className = 'bg-emerald-600 text-white px-2 py-0.5 rounded-full font-bold text-[9px]';
+        document.getElementById('opNombre').value = 'Ronald Razo';
+      } else {
+        badge.textContent = 'ANÓNIMO';
+        badge.className = 'bg-amber-600 text-white px-2 py-0.5 rounded-full font-bold text-[9px]';
+        document.getElementById('opNombre').value = 'Invitado';
+      }
+      if (!document.getElementById('historialSection').classList.contains('hidden')) {
+        cargarHistorial();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      cargarTopTerminos();
+      cargarCategorias();
+      cargarBloque();
+      filtrarCatalogo();
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    const searchDropdown = document.getElementById('searchDropdown');
+
+    searchInput.addEventListener('focus', () => searchDropdown.classList.remove('hidden'));
+    document.addEventListener('click', (e) => {
+      if (!searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+        searchDropdown.classList.add('hidden');
+      }
+    });
+
+    searchInput.addEventListener('input', async (e) => {
+      const q = e.target.value.trim();
+      filtrarCatalogo();
+
+      if (q.length < 2) {
+        document.getElementById('suggestionsBox').classList.add('hidden');
+        document.getElementById('suggestedProductsBox').classList.add('hidden');
+        return;
+      }
+
+      const resSug = await fetch(`${API}/busqueda/sugerencias?q=${encodeURIComponent(q)}`);
+      if (resSug.ok) {
+        const sugs = await resSug.json();
+        const box = document.getElementById('suggestionsBox');
+        const list = document.getElementById('suggestionsList');
+        box.classList.remove('hidden');
+        list.innerHTML = sugs.length
+          ? sugs.map(s => `<button onclick="usarTermino('${s}')" class="text-xs bg-[#EFEAF4] hover:bg-purple-200 px-2.5 py-1 rounded-full">${s}</button>`).join('')
+          : '<span class="text-xs text-slate-400">Sin sugerencias</span>';
+      }
+
+      const resProd = await fetch(`${API}/busqueda/productos-sugeridos?textoBusqueda=${encodeURIComponent(q)}`);
+      if (resProd.ok) {
+        const prods = await resProd.json();
+        const box = document.getElementById('suggestedProductsBox');
+        const list = document.getElementById('suggestedProductsList');
+        box.classList.remove('hidden');
+        list.innerHTML = prods.map(p => `
+          <div class="flex items-center gap-2.5 border border-purple-100 rounded-xl p-2 hover:bg-[#FAF8FC]">
+            <img src="${p.foto || imgFallback}" onerror="this.src='${imgFallback}'" class="w-12 h-12 rounded-lg object-cover" />
+            <div class="min-w-0">
+              <p class="text-xs font-bold truncate">${p.nombre}</p>
+              <p class="text-xs text-[#A832F0] font-black">S/ ${Number(p.precio).toFixed(2)}</p>
+              <p class="text-[10px] text-slate-400 truncate">Colores: ${(p.colores || []).join(', ') || 'Varios'}</p>
+            </div>
+          </div>
+        `).join('');
+      }
+    });
+
+    async function cargarTopTerminos() {
+      const res = await fetch(`${API}/busqueda/terminos-mas-buscados`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('topTermsList').innerHTML = data.map(t => `
+        <button onclick="usarTermino('${t.termino}')" class="text-xs bg-[#EFEAF4] text-[#3B1E54] hover:bg-purple-200 px-2.5 py-1 rounded-full font-medium">
+          #${t.posicion} ${t.termino}
+        </button>
+      `).join('');
+    }
+
+    function usarTermino(texto) {
+      searchInput.value = texto;
+      searchInput.dispatchEvent(new Event('input'));
+      searchDropdown.classList.add('hidden');
+    }
+
+    async function cargarCategorias() {
+      const res = await fetch(`${API}/catalogo/categorias`);
+      if (!res.ok) return;
+      const cats = await res.json();
+      const bar = document.getElementById('categoriesBar');
+      cats.forEach(c => {
+        if (!['Mujer', 'Hombre', 'Infantil', 'Accesorios'].includes(c.nombre)) {
+          bar.innerHTML += `<button onclick="seleccionarCategoria('${c.nombre}')" class="hover:text-[#A832F0] transition whitespace-nowrap">${c.nombre}</button>`;
+        }
+      });
+    }
+
+    function seleccionarCategoria(nombre) {
+      categoriaActiva = nombre;
+      filtrarCatalogo();
+    }
+
+    function filtrarPorMarcaDirecta(marca) {
+      limpiarFiltros();
+      setTimeout(() => {
+        const cb = [...document.querySelectorAll('.marca-check')].find(el => el.value.toLowerCase() === marca.toLowerCase());
+        if (cb) { cb.checked = true; filtrarCatalogo(); }
+      }, 250);
+    }
+
+    async function cargarBloque(filtro = '') {
+      const url = filtro ? `${API}/catalogo/productos-bloque?filtros=${filtro}` : `${API}/catalogo/productos-bloque`;
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const items = await res.json();
+      document.getElementById('bloqueGrid').innerHTML = items.slice(0, 4).map(p => `
+        <div class="bg-white border border-purple-100 rounded-xl p-3 flex flex-col justify-between hover:shadow-md transition">
+          <img src="${p.imagen || imgFallback}" onerror="this.src='${imgFallback}'" class="w-full h-36 object-cover rounded-lg mb-2.5" />
+          <div>
+            <p class="text-xs font-bold text-[#3B1E54] line-clamp-1">${p.nombre}</p>
+            <div class="flex items-center gap-2 mt-1">
+              <span class="text-sm font-black text-[#3B1E54]">S/ ${Number(p.precio).toFixed(2)}</span>
+              ${p.descuento ? `<span class="text-[10px] bg-[#A832F0] text-white px-2 py-0.5 rounded-full font-bold">-${p.descuento.porcentajeDescuento || 20}%</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function filtrarCatalogo() {
+      const params = new URLSearchParams();
+      const q = searchInput.value.trim();
+      if (q) params.append('textoBusqueda', q);
+      if (categoriaActiva) params.append('categorias', categoriaActiva);
+
+      const marcasSel = [...document.querySelectorAll('.marca-check:checked')].map(el => el.value);
+      marcasSel.forEach(m => params.append('marcas', m));
+
+      const coloresSel = [...document.querySelectorAll('.color-check:checked')].map(el => el.value);
+      coloresSel.forEach(c => params.append('colores', c));
+
+      const tallasSel = [...document.querySelectorAll('.talla-check:checked')].map(el => el.value);
+      tallasSel.forEach(t => params.append('tallas', t));
+
+      params.append('orden', document.getElementById('ordenSelect').value);
+
+      const paramsMarcas = new URLSearchParams();
+      if (q) paramsMarcas.append('textoBusqueda', q);
+      if (categoriaActiva) paramsMarcas.append('categorias', categoriaActiva);
+      coloresSel.forEach(c => paramsMarcas.append('colores', c));
+      tallasSel.forEach(t => paramsMarcas.append('tallas', t));
+
+      const resMarcas = await fetch(`${API}/catalogo/marcas?${paramsMarcas.toString()}`);
+      if (resMarcas.ok) {
+        const marcas = await resMarcas.json();
+        document.getElementById('marcasList').innerHTML = marcas.map(m => `
+          <label class="flex items-center justify-between cursor-pointer text-xs text-slate-700 hover:text-[#3B1E54]">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" value="${m.nombre}" class="marca-check accent-[#A832F0]" ${marcasSel.includes(m.nombre) ? 'checked' : ''} onchange="filtrarCatalogo()" />
+              ${m.nombre}
+            </span>
+            <span class="text-slate-400">(${m.totalProductos})</span>
+          </label>
+        `).join('');
+      }
+
+      const res = await fetch(`${API}/catalogo/productos?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('catalogoCount').textContent = `${data.cantidadResultados} productos encontrados`;
+
+      document.getElementById('catalogoGrid').innerHTML = data.productos.map(p => `
+        <div onclick="abrirDetalle(${p.idProducto})" class="cursor-pointer bg-white border border-slate-100 rounded-2xl p-3.5 hover:shadow-xl hover:border-purple-200 transition flex flex-col justify-between group">
+          <div>
+            <div class="relative overflow-hidden rounded-xl mb-3 bg-[#FAF8FC]">
+              <img src="${p.imagen || imgFallback}" onerror="this.src='${imgFallback}'" class="w-full h-48 object-cover group-hover:scale-105 transition duration-300" />
+              ${p.etiquetaPromocion ? `<span class="absolute top-2.5 left-2.5 bg-[#A832F0] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full shadow-xs">${p.etiquetaPromocion}</span>` : ''}
+            </div>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${p.marca}</p>
+            <h3 class="text-sm font-bold text-[#3B1E54] line-clamp-2 mt-0.5">${p.nombre}</h3>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
+            <div>
+              <span class="text-base font-black text-[#3B1E54]">S/ ${Number(p.precioOferta ?? p.precioNormal).toFixed(2)}</span>
+              ${p.precioOferta ? `<span class="text-xs line-through text-slate-400 ml-1">S/ ${Number(p.precioNormal).toFixed(2)}</span>` : ''}
+            </div>
+            <span class="text-xs text-amber-500 font-bold">★ ${p.calificacionPromedio} <span class="text-slate-400 font-normal">(${p.totalOpiniones})</span></span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function limpiarFiltros() {
+      searchInput.value = '';
+      categoriaActiva = '';
+      document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+      filtrarCatalogo();
+    }
+
+    async function abrirDetalle(idProducto) {
+      productoActualId = idProducto;
+      document.getElementById('opinionStatusMsg').classList.add('hidden');
+      document.getElementById('productoModal').classList.remove('hidden');
+
+      const vistaPayload = haySesionActiva()
+        ? { productoId: idProducto, clienteId: CLIENTE_DEMO_ID, sesionAnonima: null }
+        : { productoId: idProducto, clienteId: null, sesionAnonima: 'sess_demo_001' };
+
+      document.getElementById('modalVistaInfo').textContent = haySesionActiva()
+        ? '✓ Vista registrada para cliente autenticado (Servicio 9B)'
+        : '✓ Vista registrada en sesión anónima (Servicio 9B)';
+
+      fetch(`${API}/catalogo/productos-vistos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(vistaPayload)
+      });
+
+      const res = await fetch(`${API}/catalogo/productos/${idProducto}`);
+      if (res.ok) {
+        const p = await res.json();
+        document.getElementById('modalMarca').textContent = p.marca.nombre;
+        document.getElementById('modalNombre').textContent = p.nombre;
+        document.getElementById('modalSku').textContent = `SKU: ${p.sku}`;
+        document.getElementById('modalImagen').src = p.imagenPrincipal || imgFallback;
+        document.getElementById('modalPrecioOferta').textContent = `S/ ${Number(p.precioOferta ?? p.precioNormal).toFixed(2)}`;
+        document.getElementById('modalPrecioNormal').textContent = p.precioOferta ? `S/ ${Number(p.precioNormal).toFixed(2)}` : '';
+        document.getElementById('modalDescripcion').textContent = p.descripcion || 'Calzado Footloose de temporada.';
+        document.getElementById('modalVariantes').innerHTML = p.variantes.map(v => `
+          <span class="border border-purple-200 px-2.5 py-1 rounded-full bg-[#FAF8FC] text-[#3B1E54]">Talla ${v.talla} · ${v.color} (${v.stock})</span>
+        `).join('');
+      }
+
+      cargarOpiniones(idProducto);
+    }
+
+    function cerrarModal() {
+      document.getElementById('productoModal').classList.add('hidden');
+    }
+
+    async function cargarOpiniones(idProducto) {
+      const res = await fetch(`${API}/catalogo/productos/${idProducto}/opiniones`);
+      if (!res.ok) return;
+      const data = await res.json();
+      document.getElementById('modalRating').textContent = `★ ${data.calificacionPromedio} (${data.totalOpiniones} opiniones)`;
+      document.getElementById('modalOpinionesList').innerHTML = data.opiniones.length
+        ? data.opiniones.map(o => `
+            <div class="border border-slate-100 rounded-xl p-3 text-xs bg-white">
+              <div class="flex justify-between font-bold text-[#3B1E54]">
+                <span>${o.nombreCliente}</span>
+                <span class="text-amber-500">${'★'.repeat(o.calificacion)}</span>
+              </div>
+              <p class="text-slate-600 mt-1">${o.comentario}</p>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400">Aún no hay opiniones para este producto.</p>';
+    }
+
+    async function enviarOpinion(e) {
+      e.preventDefault();
+      const msgBox = document.getElementById('opinionStatusMsg');
+      const body = {
+        clienteId: haySesionActiva() ? CLIENTE_DEMO_ID : null,
+        nombreCliente: document.getElementById('opNombre').value,
+        calificacion: parseInt(document.getElementById('opCalificacion').value),
+        titulo: 'Reseña Web',
+        comentario: document.getElementById('opComentario').value,
+        compraVerificada: true
+      };
+      const res = await fetch(`${API}/catalogo/productos/${productoActualId}/opiniones`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+
+      msgBox.classList.remove('hidden');
+      if (res.ok) {
+        msgBox.className = 'p-3 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800';
+        msgBox.textContent = `201 Created: ${data.mensaje}`;
+        document.getElementById('opComentario').value = '';
+        cargarOpiniones(productoActualId);
+        filtrarCatalogo();
+      } else {
+        msgBox.className = 'p-3 rounded-xl text-xs font-bold bg-red-100 text-red-800';
+        msgBox.textContent = `${res.status} Unauthorized: ${data.mensaje}`;
+      }
+    }
+
+    async function cargarHistorial() {
+      const sec = document.getElementById('historialSection');
+      sec.classList.remove('hidden');
+      document.getElementById('historialSubtitulo').textContent = haySesionActiva()
+        ? '(Servicio 9A — Historial de Cliente Autenticado)'
+        : '(Servicio 9A — Historial de Sesión Anónima)';
+
+      const query = haySesionActiva()
+        ? `clienteId=${CLIENTE_DEMO_ID}`
+        : `sesionAnonima=sess_demo_001`;
+
+      const res = await fetch(`${API}/catalogo/productos-vistos?${query}`);
+      if (!res.ok) return;
+      const items = await res.json();
+      document.getElementById('historialGrid').innerHTML = items.map(h => `
+        <div class="bg-white border border-purple-100 rounded-xl p-2.5 text-xs">
+          <img src="${h.producto.imagenPrincipal || imgFallback}" onerror="this.src='${imgFallback}'" class="w-full h-24 object-cover rounded-lg mb-1.5" />
+          <p class="font-bold text-[#3B1E54] truncate">${h.producto.nombre}</p>
+          <p class="text-[#A832F0] font-black">S/ ${Number(h.producto.precioOferta ?? h.producto.precioNormal).toFixed(2)}</p>
+        </div>
+      `).join('');
+      sec.scrollIntoView({ behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>

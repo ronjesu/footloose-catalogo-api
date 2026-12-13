@@ -17,15 +17,16 @@ public class CatalogoController : ControllerBase
         _context = context;
     }
 
-    [HttpGet("productos")]
-    [EndpointSummary("Servicio 4: Consultar catálogo de productos con filtros dinámicos")]
-    [EndpointDescription("Regla de negocio: Filtra productos activos por texto, categoría, marca, talla con stock > 0, color y rango de precios; incluye paginación, promociones activas y rating promedio.")]
+
+[HttpGet("productos")]
+    [EndpointSummary("Servicio 4: Consultar catálogo de productos con filtros dinámicos y multiselección")]
+    [EndpointDescription("Regla de negocio: Filtra productos activos permitiendo selección múltiple simultánea de categorías, marcas, tallas con stock > 0, colores y rango de precios; incluye paginación, promociones activas y rating promedio.")]
     public async Task<IActionResult> ConsultarProductosCatalogo(
         [FromQuery] string? textoBusqueda,
-        [FromQuery] string? categoria,
-        [FromQuery] string? marca,
-        [FromQuery] string? talla,
-        [FromQuery] string? color,
+        [FromQuery] List<string>? categorias,
+        [FromQuery] List<string>? marcas,
+        [FromQuery] List<string>? tallas,
+        [FromQuery] List<string>? colores,
         [FromQuery] decimal? precioMinimo,
         [FromQuery] decimal? precioMaximo,
         [FromQuery] string? orden = "relevancia",
@@ -47,27 +48,44 @@ public class CatalogoController : ControllerBase
             query = query.Where(p => p.Nombre.ToLower().Contains(txt) || p.SkuBase.ToLower().Contains(txt));
         }
 
-        if (!string.IsNullOrWhiteSpace(categoria))
+        if (categorias != null && categorias.Any(c => !string.IsNullOrWhiteSpace(c)))
         {
-            var cat = categoria.Trim().ToLower();
-            query = query.Where(p => p.ProductosCategorias.Any(pc => pc.Categoria.Nombre.ToLower() == cat));
+            var catsNormalizadas = categorias
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim().ToLower())
+                .ToList();
+
+            query = query.Where(p => p.ProductosCategorias.Any(pc => catsNormalizadas.Contains(pc.Categoria.Nombre.ToLower())));
         }
 
-        if (!string.IsNullOrWhiteSpace(marca))
+        if (marcas != null && marcas.Any(m => !string.IsNullOrWhiteSpace(m)))
         {
-            var mrc = marca.Trim().ToLower();
-            query = query.Where(p => p.Marca.Nombre.ToLower() == mrc);
+            var marcasNormalizadas = marcas
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Select(m => m.Trim().ToLower())
+                .ToList();
+
+            query = query.Where(p => marcasNormalizadas.Contains(p.Marca.Nombre.ToLower()));
         }
 
-        if (!string.IsNullOrWhiteSpace(talla))
+        if (tallas != null && tallas.Any(t => !string.IsNullOrWhiteSpace(t)))
         {
-            query = query.Where(p => p.Variantes.Any(v => v.Talla == talla && v.Stock > 0));
+            var tallasNormalizadas = tallas
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t.Trim().ToLower())
+                .ToList();
+
+            query = query.Where(p => p.Variantes.Any(v => tallasNormalizadas.Contains(v.Talla.ToLower()) && v.Stock > 0));
         }
 
-        if (!string.IsNullOrWhiteSpace(color))
+        if (colores != null && colores.Any(c => !string.IsNullOrWhiteSpace(c)))
         {
-            var col = color.Trim().ToLower();
-            query = query.Where(p => p.Variantes.Any(v => v.Color.ToLower() == col));
+            var coloresNormalizados = colores
+                .Where(c => !string.IsNullOrWhiteSpace(c))
+                .Select(c => c.Trim().ToLower())
+                .ToList();
+
+            query = query.Where(p => p.Variantes.Any(v => coloresNormalizados.Contains(v.Color.ToLower())));
         }
 
         if (precioMinimo.HasValue)
@@ -119,106 +137,231 @@ public class CatalogoController : ControllerBase
         });
     }
 
-    [HttpGet("categorias")]
-    [EndpointSummary("Servicio 5: Consultar árbol de categorías y subcategorías")]
-    [EndpointDescription("Regla de negocio: Si no se envía sección, retorna categorías raíz o destacadas en inicio; si se especifica sección (ej. Mujer, Hombre), retorna sus subcategorías agrupadas.")]
-    public async Task<IActionResult> ConsultarCategorias([FromQuery] string? seccion)
-    {
-        if (string.IsNullOrWhiteSpace(seccion))
-        {
-            var principales = await _context.Categorias
-                .Where(c => c.CategoriaPadreId == null || c.EsDestacadaInicio)
-                .Select(c => new
-                {
-                    idCategoria = c.IdCategoria,
-                    nombre = c.Nombre,
-                    enlace = c.Enlace,
-                    imagen = c.ImagenUrl,
-                    esDestacadaInicio = c.EsDestacadaInicio
-                })
-                .ToListAsync();
 
-            return Ok(principales);
+[HttpGet("categorias")]
+    [EndpointSummary("Servicio 5: Consultar categorías y subcategorías del catálogo")]
+    [EndpointDescription("Regla de negocio: Filtra categorías padre (categoriaPadreId = null) o las subcategorías asociadas a una categoría padre específica, permitiendo además filtrar por sección del menú o categorías destacadas.")]
+    public async Task<IActionResult> ConsultarCategorias(
+        [FromQuery] int? categoriaPadreId,
+        [FromQuery] string? seccion,
+        [FromQuery] bool soloDestacadas = false)
+    {
+        var query = _context.Categorias.AsQueryable();
+
+        if (categoriaPadreId.HasValue)
+        {
+            query = query.Where(c => c.CategoriaPadreId == categoriaPadreId.Value);
+        }
+        else if (string.IsNullOrWhiteSpace(seccion) && !soloDestacadas)
+        {
+            query = query.Where(c => c.CategoriaPadreId == null);
         }
 
-        var sec = seccion.Trim().ToLower();
-        var subopciones = await _context.Categorias
-            .Where(c => c.SeccionMenu != null && c.SeccionMenu.ToLower() == sec && c.CategoriaPadreId != null)
+        if (!string.IsNullOrWhiteSpace(seccion))
+        {
+            var sec = seccion.Trim().ToLower();
+            query = query.Where(c => c.SeccionMenu != null && c.SeccionMenu.ToLower() == sec);
+        }
+
+        if (soloDestacadas)
+        {
+            query = query.Where(c => c.EsDestacadaInicio);
+        }
+
+        var categorias = await query
+            .OrderBy(c => c.CategoriaPadreId)
+            .ThenBy(c => c.Nombre)
             .Select(c => new
             {
                 idCategoria = c.IdCategoria,
+                categoriaPadreId = c.CategoriaPadreId,
+                seccionMenu = c.SeccionMenu,
                 agrupacion = c.Agrupacion,
                 nombre = c.Nombre,
                 enlace = c.Enlace,
-                imagen = c.ImagenUrl
+                imagen = c.ImagenUrl,
+                esDestacadaInicio = c.EsDestacadaInicio
             })
             .ToListAsync();
 
-        return Ok(subopciones);
+        return Ok(categorias);
     }
 
-    [HttpGet("marcas")]
-    [EndpointSummary("Servicio 6: Consultar marcas comerciales activas")]
-    [EndpointDescription("Regla de negocio: Lista todas las marcas habilitadas (activa = true) con su logotipo y enlace comercial.")]
-    public async Task<IActionResult> ConsultarMarcas()
+    
+[HttpGet("marcas")]
+    [EndpointSummary("Servicio 6: Consultar marcas comerciales activas según filtros seleccionados")]
+    [EndpointDescription("Regla de negocio: Lista las marcas habilitadas (activa = true) filtradas dinámicamente según los demás criterios seleccionados en el catálogo (texto, categorías, tallas con stock, colores o rango de precios), incluyendo su logotipo, enlace y conteo de productos disponibles.")]
+    public async Task<IActionResult> ConsultarMarcas(
+        [FromQuery] string? textoBusqueda,
+        [FromQuery] List<string>? categorias,
+        [FromQuery] List<string>? tallas,
+        [FromQuery] List<string>? colores,
+        [FromQuery] decimal? precioMinimo,
+        [FromQuery] decimal? precioMaximo,
+        [FromQuery] bool soloConStock = false)
     {
-        var marcas = await _context.Marcas
+        var productosQuery = _context.Productos
+            .Where(p => p.Activo)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(textoBusqueda))
+        {
+            var txt = textoBusqueda.Trim().ToLower();
+            productosQuery = productosQuery.Where(p => p.Nombre.ToLower().Contains(txt) || p.SkuBase.ToLower().Contains(txt));
+        }
+
+        if (categorias != null && categorias.Any(c => !string.IsNullOrWhiteSpace(c)))
+        {
+            var catsNorm = categorias.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim().ToLower()).ToList();
+            productosQuery = productosQuery.Where(p => p.ProductosCategorias.Any(pc => catsNorm.Contains(pc.Categoria.Nombre.ToLower())));
+        }
+
+        if (tallas != null && tallas.Any(t => !string.IsNullOrWhiteSpace(t)))
+        {
+            var tallasNorm = tallas.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim().ToLower()).ToList();
+            productosQuery = productosQuery.Where(p => p.Variantes.Any(v => tallasNorm.Contains(v.Talla.ToLower()) && v.Stock > 0));
+        }
+
+        if (colores != null && colores.Any(c => !string.IsNullOrWhiteSpace(c)))
+        {
+            var coloresNorm = colores.Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim().ToLower()).ToList();
+            productosQuery = productosQuery.Where(p => p.Variantes.Any(v => coloresNorm.Contains(v.Color.ToLower())));
+        }
+
+        if (precioMinimo.HasValue)
+            productosQuery = productosQuery.Where(p => (p.PrecioOferta ?? p.PrecioNormal) >= precioMinimo.Value);
+
+        if (precioMaximo.HasValue)
+            productosQuery = productosQuery.Where(p => (p.PrecioOferta ?? p.PrecioNormal) <= precioMaximo.Value);
+
+        if (soloConStock)
+            productosQuery = productosQuery.Where(p => p.Variantes.Any(v => v.Stock > 0));
+
+        bool hayFiltrosActivos =
+            !string.IsNullOrWhiteSpace(textoBusqueda) ||
+            (categorias != null && categorias.Any(c => !string.IsNullOrWhiteSpace(c))) ||
+            (tallas != null && tallas.Any(t => !string.IsNullOrWhiteSpace(t))) ||
+            (colores != null && colores.Any(c => !string.IsNullOrWhiteSpace(c))) ||
+            precioMinimo.HasValue ||
+            precioMaximo.HasValue ||
+            soloConStock;
+
+        var marcasQuery = _context.Marcas
             .Where(m => m.Activa)
-            .OrderBy(m => m.IdMarca)
             .Select(m => new
             {
                 idMarca = m.IdMarca,
                 nombre = m.Nombre,
                 enlace = m.Enlace,
-                imagen = m.ImagenUrl
-            })
+                imagen = m.ImagenUrl,
+                totalProductos = productosQuery.Count(p => p.Marca.IdMarca == m.IdMarca)
+            });
+
+        if (hayFiltrosActivos)
+        {
+            marcasQuery = marcasQuery.Where(m => m.totalProductos > 0);
+        }
+
+        var marcas = await marcasQuery
+            .OrderBy(m => m.idMarca)
             .ToListAsync();
 
         return Ok(marcas);
     }
 
-    [HttpGet("promociones")]
-    [EndpointSummary("Servicio 7: Consultar campañas y bloques promocionales vigentes")]
-    [EndpointDescription("Regla de negocio: Retorna campañas promocionales activas junto con los productos asociados y sus etiquetas destacadas.")]
-    public async Task<IActionResult> ConsultarPromociones([FromQuery] bool soloActivas = true)
+
+[HttpGet("productos-bloque")]
+    [EndpointSummary("Servicio 7: Consultar productos del bloque")]
+    [EndpointDescription("Regla de negocio: Mostrar los productos activos correspondientes a los criterios del bloque consultado (categoría, colección, filtros adicionales y orden configurado), devolviendo imagen, nombre, precio, opciones de color y descuento cuando corresponda.")]
+    public async Task<IActionResult> ConsultarProductosBloque(
+        [FromQuery] string? categoria,
+        [FromQuery] string? coleccion,
+        [FromQuery] string? filtros,
+        [FromQuery] string? orden = "relevancia")
     {
-        var query = _context.Promociones
-            .Include(pr => pr.ProductosPromociones)
-                .ThenInclude(pp => pp.Producto)
-                    .ThenInclude(p => p.Marca)
+        var query = _context.Productos
+            .Include(p => p.Marca)
+            .Include(p => p.Variantes)
+            .Include(p => p.ProductosCategorias).ThenInclude(pc => pc.Categoria)
+            .Include(p => p.ProductosPromociones).ThenInclude(pp => pp.Promocion)
+            .Where(p => p.Activo)
             .AsQueryable();
 
-        if (soloActivas)
-            query = query.Where(pr => pr.Activa);
+        if (!string.IsNullOrWhiteSpace(categoria))
+        {
+            var cat = categoria.Trim().ToLower();
+            query = query.Where(p => p.ProductosCategorias.Any(pc =>
+                pc.Categoria.Nombre.ToLower().Contains(cat) ||
+                (pc.Categoria.SeccionMenu != null && pc.Categoria.SeccionMenu.ToLower() == cat)));
+        }
 
-        var promociones = await query
-            .Select(pr => new
+        if (!string.IsNullOrWhiteSpace(coleccion))
+        {
+            var col = coleccion.Trim().ToLower();
+            query = query.Where(p =>
+                p.Nombre.ToLower().Contains(col) ||
+                p.Marca.Nombre.ToLower().Contains(col) ||
+                p.ProductosPromociones.Any(pp => pp.Promocion.Activa && pp.Promocion.NombreCampana.ToLower().Contains(col)) ||
+                p.ProductosCategorias.Any(pc => pc.Categoria.Agrupacion != null && pc.Categoria.Agrupacion.ToLower().Contains(col)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtros))
+        {
+            var flt = filtros.Trim().ToLower();
+            if (flt == "oferta" || flt == "descuento")
             {
-                idPromocion = pr.IdPromocion,
-                nombreCampana = pr.NombreCampana,
-                descripcion = pr.Descripcion,
-                tipoDescuento = pr.TipoDescuento,
-                valorDescuento = pr.ValorDescuento,
-                fechaInicio = pr.FechaInicio,
-                fechaFin = pr.FechaFin,
-                productos = pr.ProductosPromociones.Select(pp => new
-                {
-                    idProducto = pp.Producto.IdProducto,
-                    sku = pp.Producto.SkuBase,
-                    nombre = pp.Producto.Nombre,
-                    marca = pp.Producto.Marca.Nombre,
-                    imagen = pp.Producto.ImagenPrincipal,
-                    precioNormal = pp.Producto.PrecioNormal,
-                    precioOferta = pp.Producto.PrecioOferta,
-                    etiqueta = pp.EtiquetaDestacada
-                }).ToList()
+                query = query.Where(p => p.PrecioOferta.HasValue && p.PrecioOferta < p.PrecioNormal);
+            }
+            else if (flt == "stock")
+            {
+                query = query.Where(p => p.Variantes.Any(v => v.Stock > 0));
+            }
+            else
+            {
+                query = query.Where(p =>
+                    p.Nombre.ToLower().Contains(flt) ||
+                    p.Marca.Nombre.ToLower().Contains(flt) ||
+                    p.Variantes.Any(v => v.Color.ToLower().Contains(flt)));
+            }
+        }
+
+        query = orden?.Trim().ToLower() switch
+        {
+            "precio_asc" => query.OrderBy(p => p.PrecioOferta ?? p.PrecioNormal),
+            "precio_desc" => query.OrderByDescending(p => p.PrecioOferta ?? p.PrecioNormal),
+            "novedades" => query.OrderByDescending(p => p.FechaLanzamiento),
+            "descuento" => query.OrderByDescending(p => p.PorcentajeDescuento ?? 0),
+            _ => query.OrderBy(p => p.IdProducto)
+        };
+
+        var productosBloque = await query
+            .Take(12)
+            .Select(p => new
+            {
+                imagen = p.ImagenPrincipal,
+                nombre = p.Nombre,
+                precio = p.PrecioOferta ?? p.PrecioNormal,
+                opcionesColor = p.Variantes
+                    .Where(v => !string.IsNullOrWhiteSpace(v.Color))
+                    .Select(v => new { v.Color, v.CodigoHexColor })
+                    .Distinct()
+                    .ToList(),
+                descuento = (p.PrecioOferta.HasValue && p.PrecioOferta < p.PrecioNormal)
+                    ? new
+                    {
+                        precioNormal = p.PrecioNormal,
+                        precioOferta = p.PrecioOferta,
+                        porcentajeDescuento = p.PorcentajeDescuento
+                    }
+                    : null
             })
             .ToListAsync();
 
-        return Ok(promociones);
+        return Ok(productosBloque);
     }
 
-    [HttpGet("productos/{idProducto:int}")]
+
+[HttpGet("productos/{idProducto:int}")]
     [EndpointSummary("Servicio 8: Consultar detalle completo de un producto (PDP)")]
     [EndpointDescription("Regla de negocio: Obtiene la ficha comercial completa por idProducto, galería ordenada de imágenes, matriz de variantes (talla/color/stock), promociones vigentes y resumen de calificaciones.")]
     public async Task<IActionResult> ConsultarDetalleProducto(int idProducto)
@@ -391,11 +534,14 @@ public class CatalogoController : ControllerBase
         });
     }
 
-    [HttpPost("productos/{idProducto:int}/opiniones")]
+[HttpPost("productos/{idProducto:int}/opiniones")]
     [EndpointSummary("Servicio 11: Registrar nueva opinión / calificación de producto")]
-    [EndpointDescription("Regla de negocio: Valida que la calificación esté entre 1 y 5 estrellas, verifica la existencia del producto y guarda la reseña en Supabase.")]
+    [EndpointDescription("Regla de negocio: Valida que exista una sesión activa (ClienteId), verifica que la calificación esté entre 1 y 5 estrellas y registra la reseña en Supabase.")]
     public async Task<IActionResult> RegistrarOpinionProducto(int idProducto, [FromBody] CrearOpinionRequest request)
     {
+        if (!request.ClienteId.HasValue || request.ClienteId == Guid.Empty)
+            return Unauthorized(new { mensaje = "Debe iniciar sesión activa para puntuar y dejar una opinión." });
+
         if (request.Calificacion < 1 || request.Calificacion > 5)
             return BadRequest(new { mensaje = "La calificación debe estar entre 1 y 5 estrellas." });
 
@@ -420,8 +566,9 @@ public class CatalogoController : ControllerBase
 
         return CreatedAtAction(nameof(ConsultarOpinionesProducto), new { idProducto }, new
         {
-            mensaje = "Opinión registrada exitosamente.",
+            mensaje = "Opinión registrada exitosamente por usuario con sesión activa.",
             idOpinion = nuevaOpinion.IdOpinion,
+            clienteId = request.ClienteId,
             calificacion = nuevaOpinion.Calificacion,
             fechaPublicacion = nuevaOpinion.FechaPublicacion
         });
@@ -429,4 +576,4 @@ public class CatalogoController : ControllerBase
 }
 
 public record RegistrarVistaRequest(int ProductoId, Guid? ClienteId, string? SesionAnonima);
-public record CrearOpinionRequest(string NombreCliente, int Calificacion, string? Titulo, string Comentario, bool CompraVerificada = true);
+public record CrearOpinionRequest(Guid? ClienteId, string NombreCliente, int Calificacion, string? Titulo, string Comentario, bool CompraVerificada = true);

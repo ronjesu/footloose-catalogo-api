@@ -24,8 +24,10 @@ builder.Services.AddOpenApi(options =>
 
         document.Servers =
         [
-            new() { Url = "https://psychic-sniffle-jpgq9p7jvrwhp969-5278.app.github.dev" },
+            new() { Url = "https://fuzzy-capybara-gvp76vr4w7xcvjvj-5278.app.github.dev" },
             new() { Url = "/" }
+            //new() { Url = "https://psychic-sniffle-jpgq9p7jvrwhp969-5278.app.github.dev" },
+            //new() { Url = "/" }
         ];
 
         return Task.CompletedTask;
@@ -54,10 +56,14 @@ app.UseSwaggerUI(options =>
 app.MapScalarApiReference();
 
 app.UseCors("AllowAll");
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.UseCors("AllowAll");
 app.UseAuthorization();
 
-// Endpoint de verificación de estado en la ruta raíz (/)
-app.MapGet("/", () => Results.Ok(new
+// Endpoint de verificación de estado
+app.MapGet("/api/estado", () => Results.Ok(new
 {
     estado = "API Footloose activa",
     modulo = "Catálogo, Búsqueda y Opiniones (Servicios 1 al 11)",
